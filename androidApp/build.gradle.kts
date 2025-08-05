@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlinSerialization) // ✅ enables @Serializable support
 }
 
 android {
@@ -14,10 +15,21 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+
+        // ✅ Inject API Key from local.properties
+        buildConfigField(
+            "String",
+            "WEATHER_API_KEY",
+            "\"${project.findProperty("WEATHER_API_KEY")}\""
+        )
     }
+
+    // ✅ Ensure correct source set for generated BuildConfig
+    sourceSets["main"].java.srcDirs("src/main/java")
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -58,9 +70,9 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
 
-    // Coroutines (optional but recommended)
+    // Coroutines
     implementation(libs.kotlinx.coroutines.core)
 
-    // Serialization (optional, also pulled in by ktor)
+    // Serialization
     implementation(libs.kotlinx.serialization.json)
 }

@@ -13,7 +13,6 @@ import kotlinx.coroutines.launch
 fun WeatherScreen(repository: WeatherRepository) {
     val scope = rememberCoroutineScope()
 
-    // Required for Kotlin 'by' delegation to work with mutableStateOf
     var city by remember { mutableStateOf("New York") }
     var weather by remember { mutableStateOf<WeatherData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -56,9 +55,10 @@ fun WeatherScreen(repository: WeatherRepository) {
         Spacer(modifier = Modifier.height(24.dp))
 
         weather?.let {
-            Text("City: ${it.city}")
-            Text("Temp: ${it.temperature} °C")
-            Text("Condition: ${it.description}")
+            Text("City: ${it.location.name}")
+            Text("Region: ${it.location.region}, ${it.location.country}")
+            Text("Temp: ${it.current.temp_c} °C")
+            Text("Condition: ${it.current.condition.text}")
         }
 
         error?.let {

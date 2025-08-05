@@ -11,18 +11,25 @@ import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.json.Json
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        //  Configure Ktor client with Json that ignores unknown keys
         val httpClient = HttpClient(OkHttp) {
             install(ContentNegotiation) {
-                json()
+                json(Json {
+                    ignoreUnknownKeys = true // prevents crash on unknown fields
+                })
             }
         }
 
-        val api = WeatherApiImpl(httpClient) // <- implement this
+        // Hardcoded API Key
+        val apiKey = "ee7269509dc14266abf124240250508"
+        val api = WeatherApiImpl(httpClient, apiKey)
+
         val storage = PlatformStorage(this)
         val repository = WeatherRepository(api, storage)
 
