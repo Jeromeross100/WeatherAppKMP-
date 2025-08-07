@@ -1,30 +1,47 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+@file:Suppress("DEPRECATION", "UnstableApiUsage")
+
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidLibrary)
-    alias(libs.plugins.kotlinSerialization)
+    kotlin("multiplatform") version "2.0.0"
+    id("com.android.library")
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.0.0"
+    id("org.jetbrains.kotlin.native.cocoapods")
 }
 
 kotlin {
+    // Deprecated but compatible setup for shared source sets
+    targetHierarchy.default()
+
     androidTarget {
         compilations.all {
             compileTaskProvider.configure {
                 compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_1_8)
+                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
                 }
             }
         }
     }
 
-    val iosX64 = iosX64()
-    val iosArm64 = iosArm64()
-    val iosSimulatorArm64 = iosSimulatorArm64()
+    iosArm64()              // ✅ Device
+    iosSimulatorArm64()     // ✅ Simulator (Apple Silicon only)
 
-    listOf(iosX64, iosArm64, iosSimulatorArm64).forEach {
-        it.binaries.framework {
+    cocoapods {
+        summary = "Shared Kotlin code for WeatherApp"
+        homepage = "https://example.com/WeatherApp"
+        version = "1.0.0"
+        ios.deploymentTarget = "14.1"
+        framework {
             baseName = "shared"
-            isStatic = true
+            isStatic = false
+        }
+    }
+
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.framework {
+            baseName = "shared"
+            isStatic = false
         }
     }
 
@@ -52,21 +69,10 @@ kotlin {
             }
         }
 
-        val iosMain by creating {
-            dependsOn(commonMain)
+        val iosMain by getting {
             dependencies {
                 implementation(libs.ktor.client.darwin)
             }
-        }
-
-        val iosX64Main by getting {
-            dependsOn(iosMain)
-        }
-        val iosArm64Main by getting {
-            dependsOn(iosMain)
-        }
-        val iosSimulatorArm64Main by getting {
-            dependsOn(iosMain)
         }
     }
 }
@@ -82,5 +88,31 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
+    }
+}
+
+// ✅ Manually define XCFramework build task
+tasks.register("assembleXCFramework") {
+    outputs.upToDateWhen { false } // prevent Gradle config cache issues
+
+    dependsOn(
+        "linkReleaseFrameworkIosArm64",
+        "linkReleaseFrameworkIosSimulatorArm64"
+    )
+
+    doLast {
+        val outputDir = layout.buildDirectory.dir("XCFrameworks/release").get().asFile
+        outputDir.mkdirs()
+
+        exec {
+            commandLine(
+                "xcodebuild", "-create-xcframework",
+                "-framework", "${buildDir}/bin/iosArm64/releaseFramework/shared.framework",
+                "-framework", "${buildDir}/bin/iosSimulatorArm64/releaseFramework/shared.framework",
+                "-output", "${outputDir}/shared.xcframework"
+            )
+        }
+
+        println("✅ XCFramework built at: ${outputDir}/shared.xcframework")
     }
 }
